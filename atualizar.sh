@@ -19,8 +19,24 @@ rsync -a \
   "$NOVO/" "$PASTA/"
 cd "$PASTA"
 if [ "$MUDOU_PACOTE" = 1 ]; then echo "== dependências novas"; npm install --no-audit --no-fund; fi
+if [ -f .env ] && ! grep -q '^ELEVENLABS_API_KEY=.\+' .env; then
+  echo "== voz no ElevenLabs"
+  read -r -p "Cole a chave da API do ElevenLabs (ou só Enter pra continuar com a voz do Google): " ELK </dev/tty || ELK=""
+  ELK=$(echo "$ELK" | tr -d '[:space:]')
+  if [ -n "$ELK" ]; then
+    sed -i '/^ELEVENLABS_API_KEY=/d;/^ELEVEN_MODELO=/d;/^ELEVEN_ACELERAR=/d' .env
+    printf '\nELEVENLABS_API_KEY=%s\nELEVEN_MODELO=eleven_v3\nELEVEN_ACELERAR=1\n' "$ELK" >> .env
+    echo "   chave do ElevenLabs salva"
+  fi
+fi
 echo "== abrindo a porta do Estúdio ao vivo (8080)"
 command -v ufw >/dev/null && ufw allow 8080/tcp >/dev/null 2>&1 || true
+echo "== agenda: 2 vídeos por canal por dia (4h e 12h)"
+( crontab -l 2>/dev/null | grep -v desmontei ; \
+  echo "0 4 * * * cd $PASTA && bash pipeline/rodar-todos.sh  # desmontei: rodada da manhã"; \
+  echo "0 12 * * * cd $PASTA && bash pipeline/rodar-todos.sh  # desmontei: rodada da tarde"; \
+  echo "0 3 * * 1 cd $PASTA && node pipeline/semanal.mjs >> logs/semanal.log 2>&1  # desmontei: termômetro"; \
+  echo "20 3 * * * cd $PASTA && node pipeline/renovar-tokens.mjs >> logs/tokens.log 2>&1  # desmontei: tokens do Instagram" ) | crontab -
 sed "s#__PASTA__#$PASTA#g" deploy/desmontei-bot.service > /etc/systemd/system/desmontei-bot.service
 systemctl daemon-reload
 if grep -q '^TELEGRAM_BOT_TOKEN=.\+' .env 2>/dev/null; then
