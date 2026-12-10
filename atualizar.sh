@@ -32,7 +32,7 @@ fi
 echo "== abrindo a porta do Estúdio ao vivo (8080)"
 command -v ufw >/dev/null && ufw allow 8080/tcp >/dev/null 2>&1 || true
 echo "== agenda: 2 vídeos por canal por dia (4h e 12h)"
-( crontab -l 2>/dev/null | grep -v desmontei ; \
+( { crontab -l 2>/dev/null || true; } | { grep -v desmontei || true; } ; \
   echo "0 4 * * * cd $PASTA && bash pipeline/rodar-todos.sh  # desmontei: rodada da manhã"; \
   echo "0 12 * * * cd $PASTA && bash pipeline/rodar-todos.sh  # desmontei: rodada da tarde"; \
   echo "0 3 * * 1 cd $PASTA && node pipeline/semanal.mjs >> logs/semanal.log 2>&1  # desmontei: termômetro"; \
@@ -52,4 +52,5 @@ else
   echo
   echo "Pronto. Agora rode o configurador:  bash $PASTA/deploy/configurar-chaves.sh"
 fi
+echo "== agenda gravada:"; crontab -l | grep desmontei | sed 's/^/   /'
 rm -rf "$TMP"
