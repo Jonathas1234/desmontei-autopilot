@@ -42,12 +42,19 @@ systemctl daemon-reload
 if grep -q '^TELEGRAM_BOT_TOKEN=.\+' .env 2>/dev/null; then
   systemctl enable desmontei-bot >/dev/null 2>&1 || true
   systemctl restart desmontei-bot
-  sleep 4
-  CHAVE=$(grep '^PAINEL_CHAVE=' .env | cut -d= -f2)
-  IP=$(curl -fsS https://api.ipify.org || hostname -I | awk '{print $1}')
+  CHAVE=""
+  for i in $(seq 1 15); do
+    sleep 1
+    CHAVE=$( { grep '^PAINEL_CHAVE=' .env || true; } | cut -d= -f2)
+    [ -n "$CHAVE" ] && break
+  done
+  IP=$( { curl -fsS --max-time 8 https://api.ipify.org || hostname -I | awk '{print $1}'; } 2>/dev/null || true)
   echo
-  echo "Pronto! Estúdio ao vivo:  http://$IP:8080/?k=$CHAVE"
-  echo "(o bot também mandou esse link no seu Telegram; a qualquer hora mande /painel)"
+  if systemctl is-active --quiet desmontei-bot; then echo "== robô do Telegram: LIGADO"; else
+    echo "== ATENÇÃO: o robô do Telegram não subiu. Últimas linhas:"; journalctl -u desmontei-bot -n 25 --no-pager || true; fi
+  if [ -n "$CHAVE" ]; then echo "Pronto! Estúdio ao vivo:  http://$IP:8080/?k=$CHAVE"
+  else echo "Pronto! (o link do Estúdio chega no Telegram quando o robô ligar: mande /painel)"; fi
+  echo "(a qualquer hora mande /painel no Telegram)"
 else
   echo
   echo "Pronto. Agora rode o configurador:  bash $PASTA/deploy/configurar-chaves.sh"
